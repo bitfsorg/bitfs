@@ -110,7 +110,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	// SPV verification if requested.
-	if *verify && meta.TxID != "" {
+	if *verify {
+		if meta.TxID == "" {
+			fmt.Fprintf(stderr, "bcat: cannot verify: the daemon did not provide a transaction ID for %s\n", resolved.Path)
+			return 4
+		}
 		proof, err := c.VerifySPV(meta.TxID)
 		if err != nil {
 			fmt.Fprintf(stderr, "bcat: SPV verification failed: %v\n", err)
@@ -180,7 +184,7 @@ func outputContent(c *client.Client, meta *client.MetaResponse, stdout, stderr i
 		return 1
 	}
 
-	reader, err := c.GetData(meta.KeyHash)
+	reader, err := c.GetNodeData(meta.PNode, meta.KeyHash)
 	if err != nil {
 		return buy.HandleError(err, "bcat", stderr)
 	}
@@ -281,7 +285,7 @@ func outputPaidContent(c *client.Client, meta *client.MetaResponse, buyResult *b
 		return 1
 	}
 
-	reader, err := c.GetData(meta.KeyHash)
+	reader, err := c.GetNodeData(meta.PNode, meta.KeyHash)
 	if err != nil {
 		if jsonOut {
 			return handleErrorJSON(err, stdout)
@@ -368,7 +372,7 @@ func outputContentJSON(c *client.Client, meta *client.MetaResponse, stdout, stde
 		return handleErrorJSON(fmt.Errorf("no content hash available"), stdout)
 	}
 
-	reader, err := c.GetData(meta.KeyHash)
+	reader, err := c.GetNodeData(meta.PNode, meta.KeyHash)
 	if err != nil {
 		return handleErrorJSON(err, stdout)
 	}

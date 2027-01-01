@@ -131,10 +131,7 @@ func TestStateConsistencyAfterMutations(t *testing.T) {
 	require.NoError(t, err, "Remove /docs/backup.md")
 	require.NotEmpty(t, removeResult.TxID)
 
-	// The node still exists in state (marked deleted via tx), but
-	// we verify the remove produced a valid transaction.
-	removedNode := eng.State.FindNodeByPath("/docs/backup.md")
-	require.NotNil(t, removedNode, "removed node should still exist in state (deleted via tx)")
+	assert.Nil(t, eng.State.FindNodeByPath("/docs/backup.md"), "removed path should no longer resolve")
 
 	// The original README.md should be untouched.
 	finalReadme := eng.State.FindNodeByPath("/docs/README.md")

@@ -88,15 +88,16 @@ func publishDomain(v *vault.Vault, dns DNSResolver, opts *PublishOpts) (*vault.R
 	}
 
 	// Store binding in local state.
-	v.State.SetPublishBinding(&vault.PublishBinding{
-		Domain:     opts.Domain,
-		VaultIndex: opts.VaultIndex,
-		PubKeyHex:  rootPubHex,
-		Verified:   verified,
-	})
-
-	// Persist state immediately so the binding survives process restart.
-	if err := v.State.Save(); err != nil {
+	// Persisted immediately so the binding survives process restart.
+	if err := v.UpdateState(func(state *vault.LocalState) error {
+		state.SetPublishBinding(&vault.PublishBinding{
+			Domain:     opts.Domain,
+			VaultIndex: opts.VaultIndex,
+			PubKeyHex:  rootPubHex,
+			Verified:   verified,
+		})
+		return nil
+	}); err != nil {
 		return nil, fmt.Errorf("publish: persist state after publish: %w", err)
 	}
 
@@ -157,13 +158,16 @@ func Unpublish(v *vault.Vault, opts *UnpublishOpts) (*vault.Result, error) {
 		return nil, fmt.Errorf("publish: domain is required")
 	}
 
-	removed := v.State.RemovePublishBinding(opts.Domain)
-	if !removed {
+	// Persisted immediately so the removal survives process restart.
+	removed := false
+	err := v.UpdateState(func(state *vault.LocalState) error {
+		removed = state.RemovePublishBinding(opts.Domain)
+		return nil
+	})
+	if err == nil && !removed {
 		return nil, fmt.Errorf("publish: no publish binding for %q", opts.Domain)
 	}
-
-	// Persist state immediately so the removal survives process restart.
-	if err := v.State.Save(); err != nil {
+	if err != nil {
 		return nil, fmt.Errorf("publish: persist state after unpublish: %w", err)
 	}
 

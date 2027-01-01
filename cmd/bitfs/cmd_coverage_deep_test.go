@@ -104,28 +104,28 @@ func TestShellLs_Directory(t *testing.T) {
 	defer v.Close()
 
 	// Should print children without panicking.
-	shellLs(v, "/")
+	shellLs(v, 0, "/")
 }
 
 func TestShellLs_EmptyDir(t *testing.T) {
 	v, _ := populateTestVault(t)
 	defer v.Close()
 
-	shellLs(v, "/subdir")
+	shellLs(v, 0, "/subdir")
 }
 
 func TestShellLs_File(t *testing.T) {
 	v, _ := populateTestVault(t)
 	defer v.Close()
 
-	shellLs(v, "/hello.txt")
+	shellLs(v, 0, "/hello.txt")
 }
 
 func TestShellLs_NotFound(t *testing.T) {
 	v, _ := populateTestVault(t)
 	defer v.Close()
 
-	shellLs(v, "/nonexistent")
+	shellLs(v, 0, "/nonexistent")
 }
 
 func TestShellRemoveRecursive_NotFound(t *testing.T) {

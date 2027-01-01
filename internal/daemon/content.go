@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -37,6 +38,27 @@ func (d *Daemon) handleData(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// With ?pnode=, serve exactly that node's ciphertext.
+	if pnodeStr := r.URL.Query().Get("pnode"); pnodeStr != "" {
+		pnode, err := hex.DecodeString(pnodeStr)
+		if err != nil || len(pnode) != 33 {
+			writeJSONError(w, http.StatusBadRequest, "INVALID_PNODE", "P_node must be 66 hex characters (33 bytes)")
+			return
+		}
+		if ncs, ok := d.store.(NodeContentStore); ok {
+			data, err := ncs.GetForNode(pnode, keyHash)
+			switch {
+			case errors.Is(err, ErrContentNotFound):
+				writeJSONError(w, http.StatusNotFound, "NOT_FOUND", "Content not found")
+			case err != nil:
+				writeJSONError(w, http.StatusInternalServerError, "STORAGE_ERROR", "Failed to retrieve content")
+			default:
+				writeContent(w, hashStr, data)
+			}
+			return
+		}
+	}
+
 	// Check if content exists
 	exists, err := d.store.Has(keyHash)
 	if err != nil {
@@ -48,13 +70,6 @@ func (d *Daemon) handleData(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Get content size
-	size, err := d.store.Size(keyHash)
-	if err != nil {
-		writeJSONError(w, http.StatusInternalServerError, "STORAGE_ERROR", "Failed to get content size")
-		return
-	}
-
 	// Retrieve content
 	data, err := d.store.Get(keyHash)
 	if err != nil {
@@ -62,9 +77,14 @@ func (d *Daemon) handleData(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	writeContent(w, hashStr, data)
+}
+
+// writeContent writes a ciphertext response.
+func writeContent(w http.ResponseWriter, keyHashHex string, data []byte) {
 	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("Content-Length", fmt.Sprintf("%d", size))
-	w.Header().Set("X-Key-Hash", hashStr)
+	w.Header().Set("Content-Length", fmt.Sprintf("%d", len(data)))
+	w.Header().Set("X-Key-Hash", keyHashHex)
 	_, _ = w.Write(data)
 }
 
@@ -102,7 +122,7 @@ func (d *Daemon) handleMeta(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Resolve the path via the Metanet service.
-	node, err := d.getNodeByPath(r.Context(), path)
+	node, err := d.getNodeForPNode(r.Context(), pnodeBytes, path)
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "not found") {
 			writeJSONError(w, http.StatusNotFound, "NOT_FOUND", "Path not found")
@@ -220,7 +240,7 @@ func (d *Daemon) handleVersions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Resolve the path via the Metanet service.
-	node, err := d.getNodeByPath(r.Context(), path)
+	node, err := d.getNodeForPNode(r.Context(), pnodeBytes, path)
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "not found") {
 			writeJSONError(w, http.StatusNotFound, "NOT_FOUND", "Path not found")

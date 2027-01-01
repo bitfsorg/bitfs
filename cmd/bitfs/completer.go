@@ -21,10 +21,11 @@ type shellCompleter struct {
 	mu       sync.RWMutex // protects mutable fields from readline callback races [Audit fix M-11]
 	commands []string
 	state    *vault.LocalState
+	vaultIdx uint32
 	cwd      string // remote working directory (mutable, updated by shell loop)
 	localCwd string // local working directory (mutable, updated by shell loop)
 
-	// Per-directory cache to avoid O(n) FindNodeByPath on every keypress.
+	// Per-directory cache to avoid O(n) FindNodeInVault on every keypress.
 	cacheDir    string           // cached directory path
 	cacheNode   *vault.NodeState // cached node
 	cacheExpiry time.Time        // TTL expiry
@@ -158,7 +159,7 @@ func (sc *shellCompleter) completeRemotePath(partial string) []string {
 	if lookupDir == sc.cacheDir && now.Before(sc.cacheExpiry) {
 		node = sc.cacheNode
 	} else {
-		node = sc.state.FindNodeByPath(lookupDir)
+		node = sc.state.FindNodeInVault(sc.vaultIdx, lookupDir)
 		sc.cacheDir = lookupDir
 		sc.cacheNode = node
 		sc.cacheExpiry = now.Add(cacheTTL)

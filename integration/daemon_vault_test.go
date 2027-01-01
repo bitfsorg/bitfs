@@ -72,9 +72,7 @@ func TestDaemonSeesEngineMkdir(t *testing.T) {
 
 // --- Test 2: TestDaemonReflectsRemove ---
 
-// TestDaemonReflectsRemove verifies the current behavior after Engine.Remove:
-// Remove doesn't purge node from local state, so the daemon still finds it.
-// This test documents this design choice.
+// TestDaemonReflectsRemove verifies that the daemon stops serving a removed file.
 func TestDaemonReflectsRemove(t *testing.T) {
 	eng, ts := createDaemonWithEngine(t)
 
@@ -100,24 +98,10 @@ func TestDaemonReflectsRemove(t *testing.T) {
 	_, err = eng.Remove(&vault.RemoveOpts{VaultIndex: 0, Path: "/removeme.txt"})
 	require.NoError(t, err, "Remove /removeme.txt")
 
-	// Document current behavior: Remove does NOT purge state, so daemon still finds the node.
 	resp, err = http.Get(ts.URL + "/removeme.txt")
 	require.NoError(t, err, "GET /removeme.txt after remove")
 	defer resp.Body.Close()
-
-	// Current behavior: node still exists in state, daemon returns 200.
-	assert.Equal(t, http.StatusOK, resp.StatusCode,
-		"after Remove, daemon still finds node (Remove doesn't purge local state)")
-
-	body, err := io.ReadAll(resp.Body)
-	require.NoError(t, err, "read body")
-
-	var result map[string]interface{}
-	err = json.Unmarshal(body, &result)
-	require.NoError(t, err, "unmarshal JSON: %s", string(body))
-
-	assert.Equal(t, "file", result["type"],
-		"removed node still reports as file (deletion only recorded on-chain)")
+	assert.Equal(t, http.StatusNotFound, resp.StatusCode, "removed file must not be served")
 }
 
 // --- Test 3: TestDaemonContentNegotiationWithEngine ---

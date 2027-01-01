@@ -79,7 +79,7 @@ func TestCompleteRemotePath_NestedDir(t *testing.T) {
 	state.SetNode("aaa", &vault.NodeState{
 		Path: "/", Type: "dir",
 		Children: []*vault.ChildState{
-			{Name: "docs", Type: "dir"},
+			{Name: "docs", Type: "dir", PubKey: "bbb"},
 		},
 	})
 	state.SetNode("bbb", &vault.NodeState{
@@ -100,7 +100,7 @@ func TestCompleteRemotePath_AbsolutePath(t *testing.T) {
 	state.SetNode("aaa", &vault.NodeState{
 		Path: "/", Type: "dir",
 		Children: []*vault.ChildState{
-			{Name: "docs", Type: "dir"},
+			{Name: "docs", Type: "dir", PubKey: "bbb"},
 		},
 	})
 	state.SetNode("bbb", &vault.NodeState{
@@ -442,7 +442,7 @@ func TestCompleteRemotePath_CacheDifferentDir(t *testing.T) {
 	state.SetNode("aaa", &vault.NodeState{
 		Path: "/", Type: "dir",
 		Children: []*vault.ChildState{
-			{Name: "docs", Type: "dir"},
+			{Name: "docs", Type: "dir", PubKey: "bbb"},
 		},
 	})
 	state.SetNode("bbb", &vault.NodeState{

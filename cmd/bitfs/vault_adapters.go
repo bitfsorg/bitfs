@@ -7,6 +7,7 @@ package main
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"sync"
@@ -14,6 +15,7 @@ import (
 	ec "github.com/bsv-blockchain/go-sdk/primitives/ec"
 
 	"github.com/bitfsorg/bitfs/internal/daemon"
+	"github.com/bitfsorg/libbitfs-go/storage"
 	"github.com/bitfsorg/libbitfs-go/vault"
 )
 
@@ -96,7 +98,7 @@ func (a *vaultWalletAdapter) ReloadState() error {
 	}
 
 	a.mu.Lock()
-	a.v.WState = state
+	a.v.SetWalletState(state)
 	a.mu.Unlock()
 	return nil
 }
@@ -111,15 +113,29 @@ func newVaultStoreAdapter(v *vault.Vault) *vaultStoreAdapter {
 }
 
 func (a *vaultStoreAdapter) Get(keyHash []byte) ([]byte, error) {
-	return a.v.Store.Get(keyHash)
+	return a.v.ContentByKeyHash(keyHash)
 }
 
 func (a *vaultStoreAdapter) Has(keyHash []byte) (bool, error) {
-	return a.v.Store.Has(keyHash)
+	_, err := a.v.ContentByKeyHash(keyHash)
+	if errors.Is(err, storage.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 func (a *vaultStoreAdapter) Size(keyHash []byte) (int64, error) {
-	return a.v.Store.Size(keyHash)
+	data, err := a.v.ContentByKeyHash(keyHash)
+	return int64(len(data)), err
+}
+
+// GetForNode implements daemon.NodeContentStore.
+func (a *vaultStoreAdapter) GetForNode(pnode, keyHash []byte) ([]byte, error) {
+	data, err := a.v.NodeContent(pnode, keyHash)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil, daemon.ErrContentNotFound
+	}
+	return data, err
 }
 
 // vaultMetanetAdapter implements daemon.MetanetService using a vault.
@@ -132,7 +148,20 @@ func newVaultMetanetAdapter(v *vault.Vault) *vaultMetanetAdapter {
 }
 
 func (a *vaultMetanetAdapter) GetNodeByPath(path string) (*daemon.NodeInfo, error) {
-	nodeState := a.v.State.FindNodeByPath(path)
+	return nodeInfo(a.v.State.FindNodeByPath(path))
+}
+
+// GetNodeByPathNear implements daemon.VaultMetanetService.
+func (a *vaultMetanetAdapter) GetNodeByPathNear(pnode []byte, path string) (*daemon.NodeInfo, error) {
+	ref := a.v.State.GetNode(hex.EncodeToString(pnode))
+	if ref == nil || ref.Deleted {
+		return nil, daemon.ErrContentNotFound
+	}
+	return nodeInfo(a.v.State.FindNodeInVault(ref.VaultIndex, path))
+}
+
+// nodeInfo converts vault node state to the daemon's representation.
+func nodeInfo(nodeState *vault.NodeState) (*daemon.NodeInfo, error) {
 	if nodeState == nil {
 		return nil, daemon.ErrContentNotFound
 	}

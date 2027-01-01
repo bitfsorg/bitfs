@@ -142,7 +142,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	// SPV verification if requested.
-	if *verify && meta.TxID != "" {
+	if *verify {
+		if meta.TxID == "" {
+			fmt.Fprintf(stderr, "bget: cannot verify: the daemon did not provide a transaction ID for %s\n", resolved.Path)
+			return 4
+		}
 		proof, err := c.VerifySPV(meta.TxID)
 		if err != nil {
 			fmt.Fprintf(stderr, "bget: SPV verification failed: %v\n", err)
@@ -219,7 +223,7 @@ func downloadContent(c *client.Client, meta *client.MetaResponse, outputName str
 		filename = deriveFilename(meta.Path)
 	}
 
-	reader, err := c.GetData(meta.KeyHash)
+	reader, err := c.GetNodeData(meta.PNode, meta.KeyHash)
 	if err != nil {
 		return buy.HandleError(err, "bget", stderr)
 	}
@@ -337,7 +341,7 @@ func handlePaid(c *client.Client, meta *client.MetaResponse, buyEnabled bool, wa
 // obtained from the purchase, and writes the plaintext to a file.
 func downloadPaidContent(c *client.Client, meta *client.MetaResponse, buyResult *buy.BuyResult, privKey *ec.PrivateKey, outputName string, jsonOut bool, stdout, stderr io.Writer) int {
 	// Fetch encrypted content.
-	reader, err := c.GetData(meta.KeyHash)
+	reader, err := c.GetNodeData(meta.PNode, meta.KeyHash)
 	if err != nil {
 		if jsonOut {
 			return handleErrorJSON(err, stdout)
@@ -456,7 +460,7 @@ func downloadContentJSON(c *client.Client, meta *client.MetaResponse, outputName
 		filename = deriveFilename(meta.Path)
 	}
 
-	reader, err := c.GetData(meta.KeyHash)
+	reader, err := c.GetNodeData(meta.PNode, meta.KeyHash)
 	if err != nil {
 		return handleErrorJSON(err, stdout)
 	}

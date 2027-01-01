@@ -102,7 +102,7 @@ Options:
 
 // doMget recursively downloads a vault directory to local disk.
 func doMget(v *vault.Vault, vaultIdx uint32, remotePath, localDir string) (*mgetResult, error) {
-	node := v.State.FindNodeByPath(remotePath)
+	node := v.State.FindNodeInVault(vaultIdx, remotePath)
 	if node == nil {
 		return nil, fmt.Errorf("mget: %q not found", remotePath)
 	}
