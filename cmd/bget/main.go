@@ -142,7 +142,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	// SPV verification if requested.
-	if *verify && meta.TxID != "" {
+	if *verify {
+		if meta.TxID == "" {
+			fmt.Fprintf(stderr, "bget: cannot verify: the daemon did not provide a transaction ID for %s\n", resolved.Path)
+			return 4
+		}
 		proof, err := c.VerifySPV(meta.TxID)
 		if err != nil {
 			fmt.Fprintf(stderr, "bget: SPV verification failed: %v\n", err)
