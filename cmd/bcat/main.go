@@ -180,7 +180,7 @@ func outputContent(c *client.Client, meta *client.MetaResponse, stdout, stderr i
 		return 1
 	}
 
-	reader, err := c.GetData(meta.KeyHash)
+	reader, err := c.GetNodeData(meta.PNode, meta.KeyHash)
 	if err != nil {
 		return buy.HandleError(err, "bcat", stderr)
 	}
@@ -281,7 +281,7 @@ func outputPaidContent(c *client.Client, meta *client.MetaResponse, buyResult *b
 		return 1
 	}
 
-	reader, err := c.GetData(meta.KeyHash)
+	reader, err := c.GetNodeData(meta.PNode, meta.KeyHash)
 	if err != nil {
 		if jsonOut {
 			return handleErrorJSON(err, stdout)
@@ -368,7 +368,7 @@ func outputContentJSON(c *client.Client, meta *client.MetaResponse, stdout, stde
 		return handleErrorJSON(fmt.Errorf("no content hash available"), stdout)
 	}
 
-	reader, err := c.GetData(meta.KeyHash)
+	reader, err := c.GetNodeData(meta.PNode, meta.KeyHash)
 	if err != nil {
 		return handleErrorJSON(err, stdout)
 	}

@@ -219,7 +219,7 @@ func downloadContent(c *client.Client, meta *client.MetaResponse, outputName str
 		filename = deriveFilename(meta.Path)
 	}
 
-	reader, err := c.GetData(meta.KeyHash)
+	reader, err := c.GetNodeData(meta.PNode, meta.KeyHash)
 	if err != nil {
 		return buy.HandleError(err, "bget", stderr)
 	}
@@ -337,7 +337,7 @@ func handlePaid(c *client.Client, meta *client.MetaResponse, buyEnabled bool, wa
 // obtained from the purchase, and writes the plaintext to a file.
 func downloadPaidContent(c *client.Client, meta *client.MetaResponse, buyResult *buy.BuyResult, privKey *ec.PrivateKey, outputName string, jsonOut bool, stdout, stderr io.Writer) int {
 	// Fetch encrypted content.
-	reader, err := c.GetData(meta.KeyHash)
+	reader, err := c.GetNodeData(meta.PNode, meta.KeyHash)
 	if err != nil {
 		if jsonOut {
 			return handleErrorJSON(err, stdout)
@@ -456,7 +456,7 @@ func downloadContentJSON(c *client.Client, meta *client.MetaResponse, outputName
 		filename = deriveFilename(meta.Path)
 	}
 
-	reader, err := c.GetData(meta.KeyHash)
+	reader, err := c.GetNodeData(meta.PNode, meta.KeyHash)
 	if err != nil {
 		return handleErrorJSON(err, stdout)
 	}

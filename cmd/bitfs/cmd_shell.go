@@ -86,7 +86,7 @@ func shellExecCmd(ctx *shellCtx, cmd string, args []string) shellAction {
 			}
 			target = cleanPath(target)
 			if target != "/" {
-				node := ctx.eng.State.FindNodeByPath(target)
+				node := ctx.eng.State.FindNodeInVault(ctx.vaultIdx, target)
 				if node == nil {
 					fmt.Fprintf(os.Stderr, "cd: %s: no such directory\n", target)
 					return shellContinue
@@ -120,7 +120,7 @@ func shellExecCmd(ctx *shellCtx, cmd string, args []string) shellAction {
 		if len(args) > 0 {
 			dir = resolvePath(ctx.cwd, args[0])
 		}
-		shellLs(ctx.eng, dir)
+		shellLs(ctx.eng, ctx.vaultIdx, dir)
 	case "mkdir":
 		if len(args) < 1 {
 			fmt.Println("Usage: mkdir <path>")
@@ -201,7 +201,7 @@ func shellExecCmd(ctx *shellCtx, cmd string, args []string) shellAction {
 
 		// Warn about capsule invalidation on cross-directory mv of paid files.
 		if path.Dir(srcPath) != path.Dir(dstPath) {
-			srcNode := ctx.eng.State.FindNodeByPath(srcPath)
+			srcNode := ctx.eng.State.FindNodeInVault(ctx.vaultIdx, srcPath)
 			if srcNode != nil && srcNode.Access == "paid" {
 				fmt.Println("WARNING: Moving this paid file will invalidate existing capsules.")
 				fmt.Println("Buyers will need to re-purchase access at the new location.")
@@ -318,7 +318,8 @@ func shellExecCmd(ctx *shellCtx, cmd string, args []string) shellAction {
 		remotePath := resolvePath(ctx.cwd, args[0])
 		force := len(args) > 1 && args[1] == "--force"
 		reader, info, catErr := ctx.eng.Cat(&vault.CatOpts{
-			Path: remotePath,
+			VaultIndex: ctx.vaultIdx,
+			Path:       remotePath,
 		})
 		switch {
 		case catErr != nil:
@@ -470,7 +471,8 @@ func shellExecCmd(ctx *shellCtx, cmd string, args []string) shellAction {
 			return shellContinue
 		}
 		result, decErr := ctx.eng.DecryptNode(&vault.DecryptOpts{
-			Path: resolvePath(ctx.cwd, args[0]),
+			VaultIndex: ctx.vaultIdx,
+			Path:       resolvePath(ctx.cwd, args[0]),
 		})
 		if decErr != nil {
 			fmt.Fprintf(os.Stderr, "Error: %s\n", userMessage(decErr))
@@ -572,6 +574,7 @@ Options:
 	completer := &shellCompleter{
 		commands: shellCommands,
 		state:    eng.State,
+		vaultIdx: vaultIdx,
 		cwd:      cwd,
 		localCwd: localCwd,
 	}
@@ -662,8 +665,8 @@ func shellHelp() {
   quit                          Exit shell`)
 }
 
-func shellLs(eng *vault.Vault, dir string) {
-	node := eng.State.FindNodeByPath(dir)
+func shellLs(eng *vault.Vault, vaultIdx uint32, dir string) {
+	node := eng.State.FindNodeInVault(vaultIdx, dir)
 	if node == nil {
 		if dir == "/" || dir == "" {
 			fmt.Println("(empty)")
@@ -717,7 +720,7 @@ func cleanPath(p string) string {
 
 // shellRemoveRecursive removes a path and all its children bottom-up.
 func shellRemoveRecursive(eng *vault.Vault, vaultIdx uint32, path string) error {
-	ns := eng.State.FindNodeByPath(path)
+	ns := eng.State.FindNodeInVault(vaultIdx, path)
 	if ns == nil {
 		return fmt.Errorf("vault: node %q not found", path)
 	}
@@ -740,7 +743,7 @@ func shellRemoveRecursive(eng *vault.Vault, vaultIdx uint32, path string) error 
 
 // shellSellRecursive applies a price to a path and all file descendants.
 func shellSellRecursive(eng *vault.Vault, vaultIdx uint32, path string, price uint64) error {
-	ns := eng.State.FindNodeByPath(path)
+	ns := eng.State.FindNodeInVault(vaultIdx, path)
 	if ns == nil {
 		return fmt.Errorf("vault: node %q not found", path)
 	}

@@ -358,7 +358,7 @@ func downloadFreeFile(c *client.Client, meta *client.MetaResponse, localPath str
 		return buy.BatchFileEntry{Error: "no content hash available", Code: 1}
 	}
 
-	reader, err := c.GetData(meta.KeyHash)
+	reader, err := c.GetNodeData(meta.PNode, meta.KeyHash)
 	if err != nil {
 		return buy.BatchFileEntry{Error: fmt.Sprintf("get data: %v", err), Code: buy.ExitCodeFromError(err)}
 	}
@@ -424,7 +424,7 @@ func downloadPaidFile(c *client.Client, meta *client.MetaResponse, localPath str
 	}
 
 	// Fetch encrypted content.
-	reader, err := c.GetData(meta.KeyHash)
+	reader, err := c.GetNodeData(meta.PNode, meta.KeyHash)
 	if err != nil {
 		return buy.BatchFileEntry{
 			Error:   fmt.Sprintf("get data after purchase: %v", err),

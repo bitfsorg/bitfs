@@ -74,7 +74,8 @@ Options:
 	}
 	defer func() { _ = eng.Close() }()
 
-	if _, err := eng.ResolveVaultIndex(*vaultName); err != nil {
+	vaultIdx, err := eng.ResolveVaultIndex(*vaultName)
+	if err != nil {
 		if *jsonOut {
 			return writeJSONErr("ls", exitNotFound, err)
 		}
@@ -82,7 +83,7 @@ Options:
 		return exitNotFound
 	}
 
-	node := eng.State.FindNodeByPath(remotePath)
+	node := eng.State.FindNodeInVault(vaultIdx, remotePath)
 	if node == nil {
 		if remotePath == "/" || remotePath == "" {
 			// Empty vault root.

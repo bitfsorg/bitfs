@@ -148,14 +148,25 @@ func (c *Client) GetMeta(pnode, path string) (*MetaResponse, error) {
 // The caller is responsible for closing the returned ReadCloser.
 // Endpoint: GET /_bitfs/data/{hash}
 func (c *Client) GetData(hash string) (io.ReadCloser, error) {
+	return c.GetNodeData("", hash)
+}
+
+// GetNodeData retrieves the encrypted content of one node. Nodes with identical
+// plaintext share a hash but not a ciphertext, so callers that are going to
+// decrypt should pass the node's pnode. An empty pnode means any node.
+// Endpoint: GET /_bitfs/data/{hash}[?pnode=...]
+func (c *Client) GetNodeData(pnode, hash string) (io.ReadCloser, error) {
 	// Validate hash is a 64-char hex string (32-byte SHA256).
 	if err := validateHex(hash, 32, "hash"); err != nil {
 		return nil, err
 	}
 
-	url := fmt.Sprintf("%s/_bitfs/data/%s", c.BaseURL, hash)
+	reqURL := fmt.Sprintf("%s/_bitfs/data/%s", c.BaseURL, hash)
+	if pnode != "" {
+		reqURL += "?" + url.Values{"pnode": {pnode}}.Encode()
+	}
 
-	resp, err := c.HTTPClient.Get(url)
+	resp, err := c.HTTPClient.Get(reqURL)
 	if err != nil {
 		return nil, wrapNetworkError(err)
 	}

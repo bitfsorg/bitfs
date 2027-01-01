@@ -77,7 +77,8 @@ Options:
 	defer func() { _ = eng.Close() }()
 
 	// Vault resolution kept for CLI flag compatibility; Cat resolves by path.
-	if _, err := eng.ResolveVaultIndex(*vaultName); err != nil {
+	vaultIdx, err := eng.ResolveVaultIndex(*vaultName)
+	if err != nil {
 		if *jsonOut {
 			return writeJSONErr("cat", exitNotFound, err)
 		}
@@ -86,7 +87,8 @@ Options:
 	}
 
 	reader, info, err := eng.Cat(&vault.CatOpts{
-		Path: remotePath,
+		VaultIndex: vaultIdx,
+		Path:       remotePath,
 	})
 	if err != nil {
 		if *jsonOut {

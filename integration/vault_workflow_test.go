@@ -49,8 +49,10 @@ func TestEnginePutAndRetrieve(t *testing.T) {
 	keyHash, err := hex.DecodeString(nodeState.KeyHash)
 	require.NoError(t, err, "decode key hash")
 
-	ciphertext, err := eng.Store.Get(keyHash)
-	require.NoError(t, err, "Store.Get")
+	pnode, err := hex.DecodeString(nodeState.PubKeyHex)
+	require.NoError(t, err)
+	ciphertext, err := eng.NodeContent(pnode, keyHash)
+	require.NoError(t, err, "NodeContent")
 	require.NotEmpty(t, ciphertext)
 
 	// Derive the node key to decrypt.
@@ -286,8 +288,10 @@ func TestEngineCopyFile(t *testing.T) {
 	copyKeyHash, err := hex.DecodeString(copyNode.KeyHash)
 	require.NoError(t, err)
 
-	copyCiphertext, err := eng.Store.Get(copyKeyHash)
-	require.NoError(t, err, "Store.Get copy")
+	copyPNode, err := hex.DecodeString(copyNode.PubKeyHex)
+	require.NoError(t, err)
+	copyCiphertext, err := eng.NodeContent(copyPNode, copyKeyHash)
+	require.NoError(t, err, "NodeContent copy")
 
 	copyKP, err := eng.Wallet.DeriveNodeKey(copyNode.VaultIndex, copyNode.ChildIndices, nil)
 	require.NoError(t, err, "DeriveNodeKey copy")
@@ -333,8 +337,10 @@ func TestEngineRemoveFile(t *testing.T) {
 	require.NotEmpty(t, removeResult.TxID, "remove should produce a tx ID")
 
 	// TxID should have changed (new SelfUpdate tx).
-	nodeState = eng.State.FindNodeByPath("/todelete.txt")
-	require.NotNil(t, nodeState, "node state should still exist (marked deleted via tx)")
+	assert.Nil(t, eng.State.FindNodeByPath("/todelete.txt"), "removed path should no longer resolve")
+	nodeState = eng.State.GetNode(nodeState.PubKeyHex)
+	require.NotNil(t, nodeState, "node record is kept for key lookup")
+	assert.True(t, nodeState.Deleted)
 	assert.NotEqual(t, preTxID, nodeState.TxID, "TxID should change after remove")
 
 	// The remove result message should mention the path.
@@ -460,11 +466,11 @@ func TestEngineEncryptTransition(t *testing.T) {
 	assert.Equal(t, "free", nodeState.Access)
 	oldKeyHashHex := nodeState.KeyHash
 
-	oldKeyHash, err := hex.DecodeString(oldKeyHashHex)
+	oldContentID, err := hex.DecodeString(nodeState.ContentID)
 	require.NoError(t, err)
 
 	// Verify old ciphertext exists.
-	oldExists, err := eng.Store.Has(oldKeyHash)
+	oldExists, err := eng.Store.Has(oldContentID)
 	require.NoError(t, err)
 	assert.True(t, oldExists, "old ciphertext should exist before encrypt")
 
@@ -487,27 +493,23 @@ func TestEngineEncryptTransition(t *testing.T) {
 	assert.Equal(t, oldKeyHashHex, nodeState.KeyHash,
 		"KeyHash stays the same (content-addressed, same plaintext)")
 
-	// NOTE: The current EncryptNode implementation has a known issue: it Puts the
-	// new ciphertext under the same KeyHash, then Deletes the old KeyHash — which
-	// is the same key, effectively deleting the newly stored ciphertext. We verify
-	// this current behavior rather than the ideal behavior.
-	//
-	// To validate the re-encryption logic itself, we perform a manual round-trip:
-	// re-read the original ciphertext (stored before EncryptNode was called),
-	// then manually decrypt it with the Free key, and re-encrypt + decrypt with Private key.
+	// The superseded (publicly decryptable) ciphertext is gone.
+	oldExists, err = eng.Store.Has(oldContentID)
+	require.NoError(t, err)
+	assert.False(t, oldExists, "old ciphertext should be removed after encrypt")
 
+	// The stored content is now private and still readable by the owner.
 	kp, err := eng.Wallet.DeriveNodeKey(nodeState.VaultIndex, nodeState.ChildIndices, nil)
 	require.NoError(t, err, "DeriveNodeKey")
-
-	// Manually encrypt with AccessPrivate and verify decryption works.
-	manualEnc, err := method42.Encrypt(plaintext, kp.PrivateKey, kp.PublicKey, method42.AccessPrivate)
-	require.NoError(t, err, "manual Encrypt with AccessPrivate")
-
-	decResult, err := method42.Decrypt(manualEnc.Ciphertext, kp.PrivateKey, kp.PublicKey, manualEnc.KeyHash, method42.AccessPrivate)
-	require.NoError(t, err, "manual Decrypt with AccessPrivate")
-
-	assert.Equal(t, plaintext, decResult.Plaintext,
-		"manually re-encrypted content should match original")
+	keyHash, err := hex.DecodeString(nodeState.KeyHash)
+	require.NoError(t, err)
+	ciphertext, err := eng.NodeContent(kp.PublicKey.Compressed(), keyHash)
+	require.NoError(t, err, "NodeContent")
+	_, err = method42.Decrypt(ciphertext, nil, kp.PublicKey, keyHash, method42.AccessFree)
+	require.Error(t, err, "content must not be decryptable as free")
+	decResult, err := method42.Decrypt(ciphertext, kp.PrivateKey, kp.PublicKey, keyHash, method42.AccessPrivate)
+	require.NoError(t, err, "Decrypt with AccessPrivate")
+	assert.Equal(t, plaintext, decResult.Plaintext)
 }
 
 // --- Test 10: TestEngineOfflineMode ---

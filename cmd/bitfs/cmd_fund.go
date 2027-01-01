@@ -10,7 +10,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"github.com/bsv-blockchain/go-sdk/script"
 	qrterminal "github.com/mdp/qrterminal/v3"
@@ -114,8 +113,7 @@ func runWalletFund(args []string) int {
 
 	// Bump receive index for next deposit.
 	eng.WState.NextReceiveIndex++
-	statePath := filepath.Join(*dataDir, "state.json")
-	if err := saveWalletState(statePath, eng.WState); err != nil {
+	if err := eng.SaveWalletState(); err != nil {
 		fmt.Fprintf(os.Stderr, "Warning: failed to save wallet state: %v\n", err)
 	}
 

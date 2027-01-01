@@ -52,6 +52,15 @@ type ContentStore interface {
 	Size(keyHash []byte) (int64, error)
 }
 
+// NodeContentStore is an optional extension of ContentStore. Nodes with identical
+// plaintext share a key hash but have different ciphertexts, so the key hash
+// alone does not identify the content a client can decrypt.
+type NodeContentStore interface {
+	// GetForNode retrieves the encrypted content of one node. Returns
+	// ErrContentNotFound if pnode has no content with that key hash.
+	GetForNode(pnode, keyHash []byte) ([]byte, error)
+}
+
 // MetanetService defines the Metanet service interface needed by the daemon.
 // Implementations should support context-based cancellation. The Ctx variant
 // is preferred; the non-Ctx variant exists for backward compatibility.
@@ -65,6 +74,21 @@ type MetanetService interface {
 type MetanetServiceCtx interface {
 	MetanetService
 	GetNodeByPathCtx(ctx context.Context, path string) (*NodeInfo, error)
+}
+
+// VaultMetanetService is an optional extension of MetanetService for services
+// hosting several vaults, where the same path can exist more than once.
+type VaultMetanetService interface {
+	// GetNodeByPathNear resolves a path within the vault that contains pnode.
+	GetNodeByPathNear(pnode []byte, path string) (*NodeInfo, error)
+}
+
+// getNodeForPNode resolves a path in the vault pnode belongs to, if supported.
+func (d *Daemon) getNodeForPNode(ctx context.Context, pnode []byte, path string) (*NodeInfo, error) {
+	if svc, ok := d.metanet.(VaultMetanetService); ok {
+		return svc.GetNodeByPathNear(pnode, path)
+	}
+	return d.getNodeByPath(ctx, path)
 }
 
 // getNodeByPath resolves a path via MetanetService, preferring context-aware variant.

@@ -65,9 +65,15 @@ type testStoreAdapter struct {
 	v *vault.Vault
 }
 
-func (a *testStoreAdapter) Get(keyHash []byte) ([]byte, error) { return a.v.Store.Get(keyHash) }
-func (a *testStoreAdapter) Has(keyHash []byte) (bool, error)   { return a.v.Store.Has(keyHash) }
-func (a *testStoreAdapter) Size(keyHash []byte) (int64, error) { return a.v.Store.Size(keyHash) }
+func (a *testStoreAdapter) Get(keyHash []byte) ([]byte, error) { return a.v.ContentByKeyHash(keyHash) }
+func (a *testStoreAdapter) Has(keyHash []byte) (bool, error) {
+	_, err := a.v.ContentByKeyHash(keyHash)
+	return err == nil, nil
+}
+func (a *testStoreAdapter) Size(keyHash []byte) (int64, error) {
+	data, err := a.v.ContentByKeyHash(keyHash)
+	return int64(len(data)), err
+}
 
 // testMetanetAdapter implements daemon.MetanetService for integration tests.
 type testMetanetAdapter struct {
